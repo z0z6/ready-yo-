@@ -435,6 +435,23 @@ object PlayerEngine {
         } catch (_: Throwable) { }
     }
 
+    /** Pełne zwolnienie VLC i zasobów (przy zamykaniu aplikacji). */
+    fun shutdown() {
+        metaJob?.cancel()
+        val mp = player
+        player = null
+        try { mp?.stop() } catch (_: Throwable) {}
+        try { mp?.detachViews() } catch (_: Throwable) {}
+        try { mp?.release() } catch (_: Throwable) {}
+        try { libVlc?.release() } catch (_: Throwable) {}
+        libVlc = null
+        currentMedia = null
+        try { currentPfd?.close() } catch (_: Throwable) {}
+        currentPfd = null
+        abandonFocus()
+        _state.update { State(volume = it.volume, queue = it.queue, index = it.index) }
+    }
+
     fun clearError() = _state.update { it.copy(error = null) }
 
     // ---------------------------------------------------------------- wideo

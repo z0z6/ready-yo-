@@ -420,6 +420,7 @@ private fun RadioPlayer(s: PlayerEngine.State, a: PlayerActions) {
     val t = s.current
     val tone by pl.radiola.player.Prefs.tone.collectAsStateWithLifecycle()
     var queueOpen by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = queueOpen) { queueOpen = false }
     val dur = s.durationMs.coerceAtLeast(1L)
     val minutes = (dur / 60000L).toInt().coerceAtLeast(1)
     val stepMin = when { minutes <= 6 -> 1; minutes <= 15 -> 2; minutes <= 40 -> 5; else -> 10 }

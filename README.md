@@ -29,6 +29,9 @@ w stylu polskiego odbiornika z lat 70. i pełnoekranowymi wizualizacjami GPU rea
   Gesty: dotknięcie — sterowanie, przesunięcie w bok — preset, podwójne dotknięcie — pauza.
   Analiza dźwięku wymaga zgody „Mikrofon” (tak Android traktuje `Visualizer`); bez niej działa tryb demo.
 - Odtwarzanie w tle, powiadomienie z kontrolkami, przyciski słuchawek, pauza po odłączeniu słuchawek.
+- **Zamykanie aplikacji** (całkowite: zatrzymanie VLC, szumu, czujnika, usunięcie powiadomienia i procesu):
+  przycisk ⏻ **Zakończ** w pasku nawigacji / na drewnianej szynie radia, **Wstecz dwa razy**,
+  akcja **Zakończ** w powiadomieniu albo przesunięcie Radioli z listy ostatnich aplikacji.
 
 ## Budowanie w GitHub Actions
 

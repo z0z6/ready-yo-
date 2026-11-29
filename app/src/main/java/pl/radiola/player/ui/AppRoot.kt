@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SkipNext
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.radiola.player.AppExit
 import pl.radiola.player.Prefs
 import pl.radiola.player.player.PlayerEngine
 import pl.radiola.player.ui.screens.LibraryScreen
@@ -109,6 +111,20 @@ fun AppRoot(initialTab: Tab = Tab.PLAYER, requestedTab: Tab? = null, onTabConsum
     var tab by rememberSaveable { mutableStateOf(if (skin.layout == SkinLayout.RADIO) Tab.RADIO else initialTab) }
     var showViz by rememberSaveable { mutableStateOf(false) }
     var videoFull by remember { mutableStateOf(false) }
+
+    // Wstecz dwa razy w ciągu 2 s = zakończenie aplikacji
+    // (wizualizacje, pełny ekran wideo i kartoteka radia mają własne, ważniejsze obsługi Wstecz)
+    var lastBack by remember { mutableStateOf(0L) }
+    val ctxBack = LocalContext.current
+    BackHandler {
+        val now = System.currentTimeMillis()
+        if (now - lastBack < 2000) {
+            AppExit.quit(ctxBack)
+        } else {
+            lastBack = now
+            android.widget.Toast.makeText(ctxBack, "Naciśnij Wstecz jeszcze raz, aby zakończyć Radiolę", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) { tab = requestedTab; onTabConsumed() }
@@ -233,6 +249,20 @@ private fun WoodRail(tab: Tab, onSelect: (Tab) -> Unit) {
                 SkinText(t.label, size = 8.sp, color = if (active) Color(0xFF2A1E12) else Color(0xFFD8C8A8), weight = FontWeight.SemiBold)
             }
         }
+        Spacer(Modifier.height(10.dp))
+        val ctx = LocalContext.current
+        Column(
+            Modifier
+                .width(54.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF7A1E14))
+                .clickable { AppExit.quit(ctx) }
+                .padding(vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(Icons.Rounded.PowerSettingsNew, "Zakończ", tint = Color(0xFFFFE2D8), modifier = Modifier.size(20.dp))
+            SkinText("Zakończ", size = 8.sp, color = Color(0xFFFFE2D8), weight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -306,6 +336,16 @@ private fun NavBar(tab: Tab, onSelect: (Tab) -> Unit) {
                     }
                 }
             }
+            val ctx = LocalContext.current
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { AppExit.quit(ctx) }
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.PowerSettingsNew, "Zakończ aplikację", tint = skin.onInk.copy(alpha = 0.55f), modifier = Modifier.size(20.dp))
+            }
         }
     } else {
         // pasek klasyczny / terminalowy / drewniany
@@ -349,6 +389,18 @@ private fun NavBar(tab: Tab, onSelect: (Tab) -> Unit) {
                     if (skin.btn != BtnStyle.TERMINAL) Icon(t.icon, t.label, tint = fg, modifier = Modifier.size(20.dp))
                     SkinText(if (skin.btn == BtnStyle.TERMINAL) "[${t.label}]" else t.label, size = 10.sp, color = fg, weight = FontWeight.SemiBold)
                 }
+            }
+            val ctx = LocalContext.current
+            Column(
+                Modifier
+                    .weight(0.8f)
+                    .clip(RoundedCornerShape(skin.corner.coerceAtMost(8.dp)))
+                    .clickable { AppExit.quit(ctx) }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (skin.btn != BtnStyle.TERMINAL) Icon(Icons.Rounded.PowerSettingsNew, "Zakończ", tint = skin.textDim, modifier = Modifier.size(20.dp))
+                SkinText(if (skin.btn == BtnStyle.TERMINAL) "[WYJŚCIE]" else "Zakończ", size = 10.sp, color = skin.textDim, weight = FontWeight.SemiBold)
             }
         }
     }

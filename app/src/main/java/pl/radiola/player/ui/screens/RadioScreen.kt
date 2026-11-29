@@ -123,6 +123,7 @@ fun RadioScreen(onOpenLibrary: () -> Unit) {
     var flash by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { Favorites.seedIfNeeded() }
+    androidx.activity.compose.BackHandler(enabled = drawer) { drawer = false }
 
     val cur = s.current
     val playingStation: Station? = if (cur?.isStream == true) {

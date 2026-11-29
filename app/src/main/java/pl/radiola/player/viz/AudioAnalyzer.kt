@@ -85,6 +85,12 @@ object AudioAnalyzer {
         }
     }
 
+    fun shutdown() {
+        job?.cancel()
+        job = null
+        releaseViz()
+    }
+
     /** Ponownie wybiera źródło (np. po nadaniu zgody lub zmianie ustawień). */
     fun refreshSource() {
         if (!::app.isInitialized) return

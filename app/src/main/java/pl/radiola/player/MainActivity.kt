@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppExit.activity = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -38,6 +39,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppRoot(requestedTab = requestedTab, onTabConsumed = { requestedTab = null })
         }
+    }
+
+    override fun onDestroy() {
+        if (AppExit.activity?.get() === this) AppExit.activity = null
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

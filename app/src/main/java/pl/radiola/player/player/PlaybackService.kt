@@ -37,6 +37,7 @@ class PlaybackService : Service() {
         const val A_NEXT = "pl.radiola.player.NEXT"
         const val A_PREV = "pl.radiola.player.PREV"
         const val A_STOP = "pl.radiola.player.STOP"
+        const val A_QUIT = "pl.radiola.player.QUIT"
 
         @Volatile private var instance: PlaybackService? = null
 
@@ -103,6 +104,7 @@ class PlaybackService : Service() {
             A_NEXT -> PlayerEngine.next()
             A_PREV -> PlayerEngine.prev()
             A_STOP -> PlayerEngine.stop()
+            A_QUIT -> pl.radiola.player.AppExit.quit(this)
         }
         return START_NOT_STICKY
     }
@@ -110,8 +112,9 @@ class PlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!PlayerEngine.state.value.playing) shutdown()
+        // przesunięcie aplikacji z listy ostatnich = całkowite zamknięcie
         super.onTaskRemoved(rootIntent)
+        pl.radiola.player.AppExit.quit(this)
     }
 
     override fun onDestroy() {
@@ -217,7 +220,7 @@ class PlaybackService : Service() {
                 if (s.playing) "Pauza" else "Graj", action(A_TOGGLE, 2)
             )
             .addAction(R.drawable.ic_next, "Następny", action(A_NEXT, 3))
-            .addAction(R.drawable.ic_stop, "Stop", action(A_STOP, 4))
+            .addAction(R.drawable.ic_close, "Zakończ", action(A_QUIT, 5))
             .setStyle(style)
             .build()
     }

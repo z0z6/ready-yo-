@@ -118,6 +118,15 @@ object Reception : SensorEventListener {
         _info.value = _info.value.copy(active = false)
     }
 
+    /** Wyłącza czujnik i generator szumu bez względu na stan strojenia. */
+    fun shutdown() {
+        tuningActive = false
+        detune = 0f
+        if (registered) { sm?.unregisterListener(this); registered = false }
+        noise?.stop(); noise = null
+        _info.value = _info.value.copy(active = false)
+    }
+
     /** Wywoływane z UI, gdy użytkownik kręci gałką strojenia bez aktywnej stacji. */
     fun setTuning(active: Boolean, detuneAmount: Float) {
         tuningActive = active
