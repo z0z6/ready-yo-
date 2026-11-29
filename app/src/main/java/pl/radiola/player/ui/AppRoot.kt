@@ -81,6 +81,7 @@ import pl.radiola.player.ui.skins.SkinSlider
 import pl.radiola.player.ui.skins.SkinText
 import pl.radiola.player.ui.skins.Skins
 import pl.radiola.player.ui.skins.bevel
+import pl.radiola.player.ui.skins.drawWood
 import pl.radiola.player.ui.skins.formatTime
 import androidx.compose.ui.draw.drawBehind
 
@@ -212,7 +213,7 @@ private fun WoodRail(tab: Tab, onSelect: (Tab) -> Unit) {
         Modifier
             .fillMaxHeight()
             .width(64.dp)
-            .drawBehind { pl.radiola.player.ui.skins.drawWood(Color(0xFF26170C), Color(0xFF4A2E18), specks) }
+            .drawBehind { drawWood(Color(0xFF26170C), Color(0xFF4A2E18), specks) }
             .padding(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
