@@ -46,7 +46,8 @@ jobs:
             echo "RADIOLA_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "Signing with release keystore"
           else
-            echo "No KEYSTORE_BASE64 secret - APK will be signed with a temporary debug key"
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "::error::Brak sekretów podpisu – wydanie nie może być podpisane kluczem debug."; exit 1; fi
+            echo "::warning::No KEYSTORE_BASE64 secret - APK will be signed with a temporary debug key (test only)"
           fi
 
       - name: Build release APKs
