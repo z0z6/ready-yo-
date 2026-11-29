@@ -31,7 +31,9 @@ w stylu polskiego odbiornika z lat 70. i pełnoekranowymi wizualizacjami GPU rea
 - Odtwarzanie w tle, powiadomienie z kontrolkami, przyciski słuchawek, pauza po odłączeniu słuchawek.
 - **Zamykanie aplikacji** (całkowite: zatrzymanie VLC, szumu, czujnika, usunięcie powiadomienia i procesu):
   przycisk ⏻ **Zakończ** w pasku nawigacji / na drewnianej szynie radia, **Wstecz dwa razy**,
-  akcja **Zakończ** w powiadomieniu albo przesunięcie Radioli z listy ostatnich aplikacji.
+  akcja **Zakończ** w powiadomieniu, przesunięcie Radioli z listy ostatnich aplikacji albo **„Zamknij wszystkie”**
+  (także na nakładkach producentów — zapasowy strażnik sprawdza, czy zadanie aplikacji zniknęło z listy).
+  Opcję można wyłączyć w *Skórki → Aplikacja*.
 
 ## Budowanie w GitHub Actions
 

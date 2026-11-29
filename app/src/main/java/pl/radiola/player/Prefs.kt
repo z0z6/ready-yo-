@@ -37,6 +37,10 @@ object Prefs {
     private val _tone = MutableStateFlow(0.5f)
     val tone: StateFlow<Float> = _tone
 
+    /** Usunięcie z listy ostatnich aplikacji (także „Zamknij wszystkie”) kończy aplikację i muzykę w tle. */
+    private val _quitOnTaskRemoved = MutableStateFlow(true)
+    val quitOnTaskRemoved: StateFlow<Boolean> = _quitOnTaskRemoved
+
     private val _vizSensitivity = MutableStateFlow(1f)
     val vizSensitivity: StateFlow<Float> = _vizSensitivity
 
@@ -52,6 +56,7 @@ object Prefs {
         _vizPreset.value = sp.getInt("vizpreset", 0)
         _vizSensitivity.value = sp.getFloat("vizsens", 1f)
         _tone.value = sp.getFloat("tone", 0.5f)
+        _quitOnTaskRemoved.value = sp.getBoolean("quitrecents", true)
     }
 
     fun setSkin(id: String) { _skinId.value = id; sp.edit().putString("skin", id).apply() }
@@ -62,6 +67,7 @@ object Prefs {
     fun setVolume(v: Int) { _volume.value = v; sp.edit().putInt("volume", v).apply() }
     fun setVizAutoCycle(v: Boolean) { _vizAutoCycle.value = v; sp.edit().putBoolean("vizauto", v).apply() }
     fun setVizPreset(v: Int) { _vizPreset.value = v; sp.edit().putInt("vizpreset", v).apply() }
+    fun setQuitOnTaskRemoved(v: Boolean) { _quitOnTaskRemoved.value = v; sp.edit().putBoolean("quitrecents", v).apply() }
     fun setTone(v: Float) { _tone.value = v; sp.edit().putFloat("tone", v).apply() }
     fun setVizSensitivity(v: Float) { _vizSensitivity.value = v; sp.edit().putFloat("vizsens", v).apply() }
 }

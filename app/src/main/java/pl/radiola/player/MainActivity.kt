@@ -42,8 +42,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // okno zamykane przez system przy usuwaniu z listy ostatnich (np. „Zamknij wszystkie”)
+        val removedByUser = isFinishing && !isChangingConfigurations
         if (AppExit.activity?.get() === this) AppExit.activity = null
         super.onDestroy()
+        if (removedByUser && Prefs.quitOnTaskRemoved.value) AppExit.quit(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

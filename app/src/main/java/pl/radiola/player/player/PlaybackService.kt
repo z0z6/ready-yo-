@@ -1,5 +1,6 @@
 package pl.radiola.player.player
 
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -20,11 +21,14 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import pl.radiola.player.MainActivity
+import pl.radiola.player.Prefs
 import pl.radiola.player.R
 
 /** Serwis pierwszoplanowy: odtwarzanie w tle, powiadomienie, przyciski słuchawek, ekran blokady. */
@@ -96,6 +100,7 @@ class PlaybackService : Service() {
                 .distinctUntilChanged()
                 .collect { refreshNow() }
         }
+        watchRecents()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -112,9 +117,30 @@ class PlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // przesunięcie aplikacji z listy ostatnich = całkowite zamknięcie
+        // przesunięcie z listy ostatnich albo „Zamknij wszystkie” = całkowite zamknięcie (z muzyką)
         super.onTaskRemoved(rootIntent)
-        pl.radiola.player.AppExit.quit(this)
+        if (Prefs.quitOnTaskRemoved.value) pl.radiola.player.AppExit.quit(this)
+        else if (!PlayerEngine.state.value.playing) shutdown()
+    }
+
+    /**
+     * Zapasowy strażnik dla nakładek producentów (np. MIUI/HyperOS, One UI), które po
+     * „Zamknij wszystkie” nie wywołują onTaskRemoved dla usług pierwszoplanowych:
+     * jeśli zadanie aplikacji zniknęło z listy ostatnich, kończymy wszystko.
+     */
+    private fun watchRecents() {
+        val am = getSystemService(ActivityManager::class.java) ?: return
+        scope.launch {
+            delay(3000)
+            while (isActive) {
+                val gone = try { am.appTasks.isEmpty() } catch (_: Throwable) { false }
+                if (gone && Prefs.quitOnTaskRemoved.value) {
+                    pl.radiola.player.AppExit.quit(this@PlaybackService)
+                    break
+                }
+                delay(1500)
+            }
+        }
     }
 
     override fun onDestroy() {

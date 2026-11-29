@@ -125,6 +125,18 @@ fun SkinsScreen() {
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
+            val quitRecents by Prefs.quitOnTaskRemoved.collectAsStateWithLifecycle()
+            SkinPanel(Modifier.fillMaxWidth()) {
+                SkinText("Aplikacja", size = 15.sp, weight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                ToggleRow(
+                    "„Zamknij wszystkie” kończy Radiolę",
+                    "Usunięcie z listy ostatnich aplikacji (także przyciskiem „Zamknij wszystkie”) całkowicie zamyka aplikację i zatrzymuje muzykę oraz radio w tle.",
+                    quitRecents,
+                ) { Prefs.setQuitOnTaskRemoved(it) }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(vertical = 12.dp)) {
                 SkinText("Radiola · silnik VLC · katalog stacji radio-browser.info", size = 11.sp, color = skin.textDim)
             }
