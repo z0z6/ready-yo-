@@ -12,14 +12,16 @@ w stylu polskiego odbiornika z lat 70. i pełnoekranowymi wizualizacjami GPU rea
   Błękit 2001, Szkło 2007, Pustkowia (terminal CRT, zielony i bursztynowy), Neon City, Vice Sunset,
   8-bit Arcade, Pocket 4 kolory, Smocze Księgi, Orbita HUD, Strefa Skażenia, Taktyczny, **Radio PRL**.
   Skórki są inspirowane estetyką klasycznych odtwarzaczy i gier — bez oryginalnych grafik, logo i nazw.
-- **Radio** (zakładka *Radio*): front radia z okleiną, skalą UKF ze wskazówką, magicznym okiem,
-  gałkami (obracane palcem), klawiszami i gniazdami DIN.
-  - wyszukiwarka ~50 000 stacji (radio-browser.info), gatunki, polskie stacje, ostatnio słuchane,
-  - ulubione (serce) dostają miejsce na skali — kręcenie gałką STROJENIE przestraja między nimi, z szumem „eteru”,
-  - **akcelerometr**: dla każdej stacji losowane jest idealne położenie telefonu (płasko / pionowo /
-    poziomo / pochylony). Im dalej od niego, tym więcej szumu, trzasków i lekkiego zanikania.
-    Potrząśnięcie = trzask. Gniazdo ANT. (antena) poprawia odbiór. Natężenie szumu i podpowiedź
-    strojenia w ustawieniach.
+- **Radio** (zakładka *Radio*) — **zawsze w poziomie**: koncept frontu polskiego radia sieciowego z lat 70.
+  w odświeżonej formie — szeroka orzechowa skrzynka, aluminiowa ramka, listwowa maskownica
+  podświetlana bursztynem w rytm muzyki, czteropasmowa skala U/D/Ś/K z czerwoną wskazówką,
+  pasek informacyjny OLED, suwaki GŁOŚNOŚĆ i BARWA (korektor VLC), klawisze zakresów, ARCz,
+  duża aluminiowa gałka z pierścieniem LED sygnału. Podgląd: `docs/radio-front.png`.
+  - strojenie: obrót gałki lub przeciąganie palcem po skali; dotknięcie skali = skok do stacji,
+  - klawisze U / D / Ś / K otwierają wysuwaną kartotekę: ulubione / ostatnie / Polska / świat
+    (wyszukiwarka ~50 000 stacji z radio-browser.info), ulubione dostają miejsce na skali,
+  - **akcelerometr**: dla każdej stacji losowane jest idealne położenie telefonu. Im dalej od niego,
+    tym więcej szumu, trzasków i zanikania; potrząśnięcie = trzask; klawisz ANT poprawia odbiór.
 - **Wizualizacje** (✦): 10 presetów shaderów OpenGL ES z efektem feedback (w duchu Milkdrop):
   Tunel widma, Kalejdoskop, Plazma basowa, Hipernapęd, Ciekły metal, Zorza polarna,
   Pierścień oscyloskopu, Fraktal Julii, Synthwave, Analizator Pro. Reagują na widmo (64 pasma),

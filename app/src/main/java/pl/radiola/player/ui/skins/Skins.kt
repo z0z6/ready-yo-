@@ -239,7 +239,7 @@ object Skins {
 
     val radioPrl = Skin(
         id = "radio_prl", name = "Radio PRL", group = "Specjalne",
-        description = "Front polskiego radia z lat 70.: orzechowa okleina, skala UKF, pokrętła, klawisze, gniazda DIN i magiczne oko.",
+        description = "Koncept frontu polskiego radia sieciowego z lat 70.: orzech, listwowa maskownica, skala U/D/Ś/K, suwaki, duża gałka. Zawsze w poziomie.",
         layout = SkinLayout.RADIO, dark = true,
         bg = Color(0xFF3B2414), bg2 = Color(0xFF5A3820), surface = Color(0xFFE9DFC8), surface2 = Color(0xFFD8CBAE),
         text = Color(0xFFF1E6CC), textDim = Color(0xFFBFA987), accent = Color(0xFFE0402A), onAccent = Color.White,

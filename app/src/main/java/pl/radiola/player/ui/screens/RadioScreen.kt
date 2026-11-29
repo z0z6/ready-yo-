@@ -1,5 +1,13 @@
 package pl.radiola.player.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.rounded.Close
+import pl.radiola.player.ui.radio.BeskidFront
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -72,12 +80,10 @@ import pl.radiola.player.ui.radio.DialMarker
 import pl.radiola.player.ui.radio.DialSpec
 import pl.radiola.player.ui.radio.Jack
 import pl.radiola.player.ui.radio.PianoKey
-import pl.radiola.player.ui.radio.UnitraFront
 import pl.radiola.player.ui.radio.nearestMarker
 import pl.radiola.player.ui.skins.LocalSkin
 import pl.radiola.player.ui.skins.SkinText
 import pl.radiola.player.ui.skins.Skins
-import pl.radiola.player.ui.skins.drawWood
 import kotlin.math.abs
 import kotlin.math.atan2
 
@@ -102,16 +108,19 @@ fun RadioScreen(onOpenLibrary: () -> Unit) {
     val recent by Favorites.recent.collectAsStateWithLifecycle()
     val rec by Reception.info.collectAsStateWithLifecycle()
     val hint by Prefs.tuningHint.collectAsStateWithLifecycle()
+    val tone by Prefs.tone.collectAsStateWithLifecycle()
+    val tiltOn by Prefs.tiltEnabled.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var list by rememberSaveable { mutableStateOf(RadioList.FAV) }
+    var drawer by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Station>>(emptyList()) }
     var poland by remember { mutableStateOf<List<Station>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var dragging by remember { mutableStateOf(false) }
-    var jackMsg by remember { mutableStateOf("") }
+    var flash by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { Favorites.seedIfNeeded() }
 
@@ -131,10 +140,10 @@ fun RadioScreen(onOpenLibrary: () -> Unit) {
     }
 
     val needle = remember { Animatable(99.0f) }
-    // gdy zmienia się stacja (np. wybrana z listy) — wskazówka płynnie jedzie na jej pozycję
+    // zmiana stacji (np. z kartoteki) — wskazówka płynnie jedzie na jej miejsce
     LaunchedEffect(playingStation?.uuid) {
         val ps = playingStation ?: return@LaunchedEffect
-        if (!dragging) needle.animateTo(Favorites.freqFor(ps), tween(900))
+        if (!dragging) needle.animateTo(Favorites.freqFor(ps), tween(1100))
     }
 
     val (nearest, nearestDist) = nearestMarker(markers, needle.value)
@@ -144,7 +153,7 @@ fun RadioScreen(onOpenLibrary: () -> Unit) {
     Reception.detune = if (playingFreq != null) detune else 0f
     if (dragging) Reception.setTuning(true, detune)
 
-    // dostrojenie do innej stacji przez gałkę: zatrzymaj wskazówkę na chwilę przy znaczniku
+    // strojenie gałką/skalą: zatrzymanie wskazówki przy znaczniku włącza stację
     val lockId = if (dragging && nearest != null && nearestDist < 0.15f && nearest.id != playingStation?.uuid) nearest.id else null
     LaunchedEffect(lockId) {
         val id = lockId ?: return@LaunchedEffect
@@ -153,13 +162,12 @@ fun RadioScreen(onOpenLibrary: () -> Unit) {
         playStation(st, favs)
     }
 
-    fun playList(stations: List<Station>, i: Int) {
-        PlayerEngine.playQueue(stations.map { it.toTrack() }, i)
-        Favorites.addRecent(stations[i])
+    fun note(msg: String) {
+        flash = msg
+        scope.launch { delay(2500); if (flash == msg) flash = "" }
     }
 
     fun search(name: String? = null, tag: String? = null) {
-        list = RadioList.SEARCH
         loading = true; error = null
         scope.launch {
             try {
@@ -173,171 +181,226 @@ fun RadioScreen(onOpenLibrary: () -> Unit) {
         }
     }
 
-    val specks = remember { val r = kotlin.random.Random(7); List(150) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } }
+    fun selectList(l: RadioList) {
+        if (drawer && list == l) { drawer = false; return }
+        list = l
+        drawer = true
+        when (l) {
+            RadioList.SEARCH -> { if (results.isEmpty() && !loading) search() }
+            RadioList.POLAND -> {
+                if (poland.isEmpty()) scope.launch {
+                    loading = true; error = null
+                    try { poland = RadioBrowser.search(countryCode = "PL", limit = 150) } catch (_: Throwable) { error = "Brak połączenia" }
+                    loading = false
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    val range = Favorites.BAND_MAX - Favorites.BAND_MIN
+    val ticks = listOf(88f, 90f, 92f, 94f, 96f, 98f, 100f, 102f, 104f, 106f, 108f).map { it to it.toInt().toString() }
 
     CompositionLocalProvider(LocalSkin provides Skins.radioPrl) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color(0xFF2A190D))
-        ) {
-            Canvas(Modifier.fillMaxSize()) { drawWood(Color(0xFF2A190D), Color(0xFF4A2E18), specks) }
-            LazyColumn(
-                Modifier.fillMaxSize().statusBarsPadding(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        Box(Modifier.fillMaxSize()) {
+            StudioBackdrop()
+
+            // ---------------- front radia, zawsze w poziomie
+            Box(
+                Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                item {
-                    UnitraFront(
-                        dial = DialSpec(
-                            min = Favorites.BAND_MIN, max = Favorites.BAND_MAX,
-                            ticks = listOf(88f, 90f, 92f, 94f, 96f, 98f, 100f, 102f, 104f, 106f, 108f).map { it to it.toInt().toString() },
-                            unit = "UKF MHz", markers = markers,
-                        ),
-                        needle = (needle.value - Favorites.BAND_MIN) / (Favorites.BAND_MAX - Favorites.BAND_MIN),
-                        powerOn = s.playing || s.buffering || dragging,
-                        eye = { if (s.playing) rec.quality * (1f - detune * 0.9f) else 0.05f },
-                        stereo = s.playing && rec.quality > 0.6f && detune < 0.2f,
-                        stationName = when {
-                            dragging && nearest != null && nearestDist < 0.3f -> nearest.label
-                            dragging -> "%.1f MHz".format(needle.value)
-                            playingStation != null -> playingStation.name
-                            else -> "Wybierz stację"
-                        },
-                        infoLine = when {
-                            jackMsg.isNotBlank() -> jackMsg
-                            s.buffering -> "Łączenie…"
-                            s.isRadio && s.nowPlaying.isNotBlank() -> s.nowPlaying
-                            s.isRadio -> playingStation?.subtitle ?: ""
-                            else -> "Kręć gałką strojenia albo wybierz stację z listy"
-                        },
-                        volume = s.volume / 100f,
-                        onVolume = { PlayerEngine.setVolume((it * 100).toInt()) },
-                        onTune = { d ->
-                            scope.launch {
-                                needle.snapTo((needle.value + d * (Favorites.BAND_MAX - Favorites.BAND_MIN)).coerceIn(Favorites.BAND_MIN, Favorites.BAND_MAX))
-                            }
-                        },
-                        onTuneStart = { dragging = true; Reception.setTuning(true, detune) },
-                        onTuneEnd = { dragging = false; Reception.setTuning(false, detune) },
-                        keys = listOf(
-                            PianoKey("SIEĆ", if (s.playing) "wyłącz" else "włącz", s.playing || s.buffering) {
-                                if (s.playing || s.buffering) PlayerEngine.stop()
-                                else if (cur?.isStream == true) PlayerEngine.play()
-                                else {
-                                    val (m, d) = nearestMarker(markers, needle.value)
-                                    val st = m?.let { Favorites.find(it.id) }
-                                    if (st != null && d < 1.5f) playStation(st, favs) else if (favs.isNotEmpty()) playStation(favs.first(), favs)
-                                }
-                            },
-                            PianoKey("UKF", "ulubione", list == RadioList.FAV) { list = RadioList.FAV },
-                            PianoKey("KF", "szukaj", list == RadioList.SEARCH) {
-                                list = RadioList.SEARCH
-                                if (results.isEmpty() && !loading) search()
-                            },
-                            PianoKey("ŚR", "Polska", list == RadioList.POLAND) {
-                                list = RadioList.POLAND
-                                if (poland.isEmpty()) scope.launch {
-                                    loading = true; error = null
-                                    try { poland = RadioBrowser.search(countryCode = "PL", limit = 150) } catch (_: Throwable) { error = "Brak połączenia" }
-                                    loading = false
-                                }
-                            },
-                            PianoKey("DŁ", "ostatnie", list == RadioList.RECENT) { list = RadioList.RECENT },
-                            PianoKey("ARCz", "dostrój", false) {
-                                val (m, _) = nearestMarker(markers, needle.value)
-                                val st = m?.let { Favorites.find(it.id) }
-                                if (st != null) {
-                                    scope.launch { needle.animateTo(st.dialFreq, tween(500)) }
-                                    if (st.uuid != playingStation?.uuid) playStation(st, favs)
-                                    Reception.detune = 0f
-                                }
-                            },
-                        ),
-                        jacks = listOf(
-                            Jack("ANT.", rec.antenna) {
-                                Reception.setAntenna(!rec.antenna)
-                                jackMsg = if (!rec.antenna) "Antena zewnętrzna podłączona — lepszy odbiór" else "Antena odłączona"
-                                scope.launch { delay(2500); jackMsg = "" }
-                            },
-                            Jack("GRAM.", false) { onOpenLibrary() },
-                            Jack("MAGN.", false) {
-                                jackMsg = "Magnetofon: nagrywanie strumieni nie jest wspierane"
-                                scope.launch { delay(2500); jackMsg = "" }
-                            },
-                            Jack("SŁUCH.", false) {
-                                jackMsg = "Podłącz prawdziwe słuchawki — radio gra dalej"
-                                scope.launch { delay(2500); jackMsg = "" }
-                            },
-                        ),
-                    )
-                }
+                BeskidFront(
+                    dial = DialSpec(Favorites.BAND_MIN, Favorites.BAND_MAX, ticks, "MHz", markers),
+                    needle = (needle.value - Favorites.BAND_MIN) / range,
+                    powerOn = s.playing || s.buffering || dragging,
+                    signal = { if (s.playing) rec.quality * (1f - detune * 0.9f) else 0f },
+                    stereo = s.playing && rec.quality > 0.6f && detune < 0.2f,
+                    stationName = when {
+                        dragging && nearest != null && nearestDist < 0.3f -> nearest.label
+                        dragging -> "%.1f MHz".format(needle.value)
+                        playingStation != null -> playingStation.name
+                        else -> "Radiola"
+                    },
+                    infoLine = when {
+                        flash.isNotBlank() -> flash
+                        s.buffering -> "łączenie…"
+                        s.isRadio && s.nowPlaying.isNotBlank() -> s.nowPlaying
+                        s.isRadio -> playingStation?.subtitle ?: ""
+                        else -> "kręć gałką albo przeciągnij skalę · klawisze U D Ś K otwierają kartotekę stacji"
+                    },
+                    volume = s.volume / 100f,
+                    onVolume = { PlayerEngine.setVolume((it * 100).toInt()) },
+                    tone = tone,
+                    onTone = { PlayerEngine.setTone(it) },
+                    onTune = { d ->
+                        scope.launch {
+                            needle.snapTo((needle.value + d * range).coerceIn(Favorites.BAND_MIN, Favorites.BAND_MAX))
+                        }
+                    },
+                    onTuneStart = { dragging = true; Reception.setTuning(true, detune) },
+                    onTuneEnd = { dragging = false; Reception.setTuning(false, detune) },
+                    onDialTap = { f ->
+                        val target = Favorites.BAND_MIN + f * range
+                        val (m, d) = nearestMarker(markers, target)
+                        val st = m?.let { Favorites.find(it.id) }
+                        if (st != null && d < 0.8f) {
+                            scope.launch { needle.animateTo(st.dialFreq, tween(700)) }
+                            if (st.uuid != playingStation?.uuid) playStation(st, favs)
+                        } else {
+                            scope.launch { needle.animateTo(target, tween(500)) }
+                        }
+                    },
+                    power = PianoKey("⏻", "sieć", s.playing || s.buffering) {
+                        if (s.playing || s.buffering) PlayerEngine.stop()
+                        else if (cur?.isStream == true) PlayerEngine.play()
+                        else {
+                            val (m, d) = nearestMarker(markers, needle.value)
+                            val st = m?.let { Favorites.find(it.id) }
+                            if (st != null && d < 1.5f) playStation(st, favs)
+                            else if (favs.isNotEmpty()) playStation(favs.first(), favs)
+                            else selectList(RadioList.SEARCH)
+                        }
+                    },
+                    bands = listOf(
+                        PianoKey("U", "ulubione", drawer && list == RadioList.FAV) { selectList(RadioList.FAV) },
+                        PianoKey("D", "ostatnie", drawer && list == RadioList.RECENT) { selectList(RadioList.RECENT) },
+                        PianoKey("Ś", "Polska", drawer && list == RadioList.POLAND) { selectList(RadioList.POLAND) },
+                        PianoKey("K", "świat", drawer && list == RadioList.SEARCH) { selectList(RadioList.SEARCH) },
+                    ),
+                    round = PianoKey("ARCz", "dostrój", false) {
+                        val (m, _) = nearestMarker(markers, needle.value)
+                        val st = m?.let { Favorites.find(it.id) }
+                        if (st != null) {
+                            scope.launch { needle.animateTo(st.dialFreq, tween(500)) }
+                            if (st.uuid != playingStation?.uuid) playStation(st, favs)
+                            Reception.detune = 0f
+                        }
+                    },
+                    antenna = Jack("ANT", rec.antenna) {
+                        Reception.setAntenna(!rec.antenna)
+                        note(if (!rec.antenna) "antena zewnętrzna podłączona — lepszy odbiór" else "antena odłączona")
+                    },
+                )
+            }
 
-                item {
+            // ---------------- uchwyt kartoteki
+            if (!drawer) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                        .background(Paper.copy(alpha = 0.92f))
+                        .clickable { selectList(list) }
+                        .padding(horizontal = 6.dp, vertical = 14.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Rounded.Radio, null, tint = Ink, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.height(4.dp))
+                        "STACJE".forEach { ch -> SkinText(ch.toString(), size = 10.sp, weight = FontWeight.Bold, color = Ink) }
+                    }
+                }
+            }
+
+            // ---------------- kartoteka stacji (wysuwana)
+            AnimatedVisibility(
+                drawer,
+                enter = slideInHorizontally { it } + fadeIn(),
+                exit = slideOutHorizontally { it } + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.46f),
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                        .background(Brush.horizontalGradient(listOf(PaperDark, Paper)))
+                        .border(1.dp, Color.Black.copy(alpha = 0.3f), RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                        .padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SkinText(
+                            when (list) {
+                                RadioList.FAV -> "Ulubione (${favs.size})"
+                                RadioList.RECENT -> "Ostatnio słuchane"
+                                RadioList.POLAND -> "Polskie stacje"
+                                RadioList.SEARCH -> "Stacje świata"
+                            },
+                            size = 16.sp, weight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f),
+                        )
+                        SkinText("Pliki ›", size = 12.sp, color = Red, weight = FontWeight.Bold, modifier = Modifier.clickable { onOpenLibrary() }.padding(6.dp))
+                        Icon(Icons.Rounded.Close, "Zamknij", tint = Ink, modifier = Modifier.size(28.dp).clickable { drawer = false }.padding(4.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
                     SignalStrip(
-                        active = s.isRadio && s.playing,
-                        quality = rec.quality,
-                        tilt = rec.tiltDeg,
-                        targetTilt = rec.targetTiltDeg,
-                        hintX = rec.hintX, hintY = rec.hintY,
-                        showHint = hint,
-                        sensor = rec.sensorAvailable,
-                        tiltOn = Prefs.tiltEnabled.collectAsStateWithLifecycle().value,
+                        active = s.isRadio && s.playing, quality = rec.quality, tilt = rec.tiltDeg, targetTilt = rec.targetTiltDeg,
+                        hintX = rec.hintX, hintY = rec.hintY, showHint = hint, sensor = rec.sensorAvailable, tiltOn = tiltOn,
                     )
-                }
-
-                item {
-                    PaperCard {
-                        when (list) {
-                            RadioList.FAV -> SkinText("Ulubione stacje (${favs.size})", size = 15.sp, weight = FontWeight.Bold, color = Ink)
-                            RadioList.RECENT -> SkinText("Ostatnio słuchane", size = 15.sp, weight = FontWeight.Bold, color = Ink)
-                            RadioList.POLAND -> SkinText("Polskie stacje", size = 15.sp, weight = FontWeight.Bold, color = Ink)
-                            RadioList.SEARCH -> {
-                                SearchField(query, { query = it }) { search(name = query) }
-                                Spacer(Modifier.height(8.dp))
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    item { GenreChip("Top świat") { query = ""; search() } }
-                                    items(GENRES) { (tag, label) -> GenreChip(label) { query = ""; search(tag = tag) } }
-                                }
-                            }
+                    if (list == RadioList.SEARCH) {
+                        Spacer(Modifier.height(8.dp))
+                        SearchField(query, { query = it }) { search(name = query) }
+                        Spacer(Modifier.height(6.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            item { GenreChip("Top świat") { query = ""; search() } }
+                            items(GENRES) { (tag, label) -> GenreChip(label) { query = ""; search(tag = tag) } }
                         }
-                        if (loading) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(color = Red, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                SkinText("Przeszukiwanie eteru…", size = 13.sp, color = InkDim)
-                            }
+                    }
+                    if (loading) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(color = Red, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            SkinText("Przeszukiwanie eteru…", size = 12.sp, color = InkDim)
                         }
-                        error?.let {
-                            Spacer(Modifier.height(8.dp))
-                            SkinText(it, size = 13.sp, color = Red)
-                        }
-                        if (list == RadioList.FAV && favs.isEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            SkinText("Dodaj stacje sercem w wyszukiwarce (klawisz KF). Każda ulubiona dostaje miejsce na skali UKF.", size = 12.sp, color = InkDim, maxLines = 3)
+                    }
+                    error?.let { Spacer(Modifier.height(6.dp)); SkinText(it, size = 12.sp, color = Red) }
+                    if (list == RadioList.FAV && favs.isEmpty()) {
+                        SkinText("Dodaj stacje sercem w kartotece K (świat) lub Ś (Polska) — dostaną miejsce na skali.", size = 12.sp, color = InkDim, maxLines = 3)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val shown = when (list) {
+                        RadioList.FAV -> favs
+                        RadioList.SEARCH -> results
+                        RadioList.POLAND -> poland
+                        RadioList.RECENT -> recent
+                    }
+                    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(shown, key = { i, st -> "${list.name}:$i:${st.uuid}" }) { i, st ->
+                            StationRow(
+                                st,
+                                playing = st.uuid == playingStation?.uuid,
+                                favorite = favs.any { it.uuid == st.uuid },
+                                onPlay = {
+                                    PlayerEngine.playQueue(shown.map { it.toTrack() }, i)
+                                    Favorites.addRecent(shown[i])
+                                    drawer = false
+                                },
+                                onFav = { Favorites.toggle(st) },
+                            )
                         }
                     }
                 }
-
-                val shown = when (list) {
-                    RadioList.FAV -> favs
-                    RadioList.SEARCH -> results
-                    RadioList.POLAND -> poland
-                    RadioList.RECENT -> recent
-                }
-                itemsIndexed(shown, key = { i, st -> "${list.name}:$i:${st.uuid}" }) { i, st ->
-                    StationRow(
-                        st,
-                        playing = st.uuid == playingStation?.uuid,
-                        favorite = favs.any { it.uuid == st.uuid },
-                        onPlay = { playList(shown, i) },
-                        onFav = { Favorites.toggle(st) },
-                    )
-                }
-                item { Spacer(Modifier.height(16.dp)) }
             }
         }
+    }
+}
+
+/** Tło "studio": grafitowa ściana, ciepłe światło punktowe i blat. */
+@Composable
+private fun StudioBackdrop() {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF1D1916), Color(0xFF110F0D))))
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color(0x33FFC27A), Color.Transparent),
+                center = Offset(size.width * 0.45f, size.height * 0.05f), radius = size.width * 0.6f,
+            )
+        )
+        val floor = size.height * 0.86f
+        drawRect(
+            Brush.verticalGradient(listOf(Color(0xFF2B221B), Color(0xFF17120E)), startY = floor, endY = size.height),
+            topLeft = Offset(0f, floor), size = androidx.compose.ui.geometry.Size(size.width, size.height - floor),
+        )
+        drawLine(Color.White.copy(alpha = 0.06f), Offset(0f, floor), Offset(size.width, floor), 1.5f)
     }
 }
 

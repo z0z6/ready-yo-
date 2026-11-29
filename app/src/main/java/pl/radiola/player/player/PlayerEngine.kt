@@ -115,6 +115,7 @@ object PlayerEngine {
         val mp = MediaPlayer(vlc)
         mp.setEventListener(MediaPlayer.EventListener { ev -> onVlcEvent(ev) })
         player = mp
+        applyTone(Prefs.tone.value)
         return mp
     }
 
@@ -406,6 +407,32 @@ object PlayerEngine {
             lastAppliedVolume = v
             try { mp.setVolume(v) } catch (_: Throwable) {}
         }
+    }
+
+    /**
+     * Suwak BARWA: korektor VLC przechylony między basem a sopranami.
+     * 0 = ciepło (więcej basu), 0.5 = płasko, 1 = jasno (więcej góry).
+     */
+    fun setTone(v: Float) {
+        val t = v.coerceIn(0f, 1f)
+        Prefs.setTone(t)
+        applyTone(t)
+    }
+
+    private fun applyTone(v: Float) {
+        val mp = player ?: return
+        try {
+            val tilt = (v - 0.5f) * 2f // -1..1
+            if (kotlin.math.abs(tilt) < 0.03f) { mp.setEqualizer(null); return }
+            val eq = MediaPlayer.Equalizer.create()
+            val n = MediaPlayer.Equalizer.getBandCount()
+            for (i in 0 until n) {
+                val pos = if (n > 1) i.toFloat() / (n - 1) * 2f - 1f else 0f // -1 (bas) .. 1 (góra)
+                eq.setAmp(i, (tilt * pos * 9f).coerceIn(-12f, 12f))
+            }
+            eq.setPreAmp(-kotlin.math.abs(tilt) * 4f)
+            mp.setEqualizer(eq)
+        } catch (_: Throwable) { }
     }
 
     fun clearError() = _state.update { it.copy(error = null) }

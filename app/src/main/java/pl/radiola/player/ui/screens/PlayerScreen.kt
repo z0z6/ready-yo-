@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,7 +58,7 @@ import pl.radiola.player.radio.Reception
 import pl.radiola.player.ui.radio.DialSpec
 import pl.radiola.player.ui.radio.Jack
 import pl.radiola.player.ui.radio.PianoKey
-import pl.radiola.player.ui.radio.UnitraFront
+import pl.radiola.player.ui.radio.BeskidFront
 import pl.radiola.player.ui.skins.LocalSkin
 import pl.radiola.player.ui.skins.MiniVisualizer
 import pl.radiola.player.ui.skins.SegmentDisplay
@@ -412,66 +413,76 @@ private fun TermBtn(label: String, modifier: Modifier = Modifier, primary: Boole
     }
 }
 
-// ============================================================== RADIO (skórka PRL)
+// ============================================================== RADIO (skórka PRL) — zawsze poziomo
 
 @Composable
 private fun RadioPlayer(s: PlayerEngine.State, a: PlayerActions) {
     val t = s.current
+    val tone by pl.radiola.player.Prefs.tone.collectAsStateWithLifecycle()
+    var queueOpen by remember { mutableStateOf(false) }
     val dur = s.durationMs.coerceAtLeast(1L)
     val minutes = (dur / 60000L).toInt().coerceAtLeast(1)
     val stepMin = when { minutes <= 6 -> 1; minutes <= 15 -> 2; minutes <= 40 -> 5; else -> 10 }
-    val ticks = (0..minutes step stepMin).map { (it * 60000f / dur).coerceAtMost(1f) to "$it'" }
+    val ticks = (0..minutes step stepMin).map { (it * 60000f / dur).coerceAtMost(1f) to "$it′" }
     var seekAcc by remember { mutableStateOf(-1f) }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        UnitraFront(
-            dial = DialSpec(0f, 1f, if (s.isRadio || t == null) emptyList() else ticks, if (s.isRadio) "NA ŻYWO" else "MIN"),
-            needle = if (seekAcc >= 0f) seekAcc else if (s.isRadio) 0.5f else s.progress,
-            powerOn = s.playing || s.buffering,
-            eye = { (AudioAnalyzer.level * 1.6f).coerceIn(0f, 1f) },
-            stereo = s.playing,
-            stationName = t?.title ?: "Gramofon / magnetofon",
-            infoLine = if (s.isRadio) s.nowPlaying else listOfNotNull(t?.artist?.ifBlank { null }, if (t != null) formatTime(s.positionMs) + " / " + formatTime(s.durationMs) else null).joinToString(" · "),
-            volume = s.volume / 100f,
-            onVolume = { PlayerEngine.setVolume((it * 100).toInt()) },
-            onTune = { d -> if (!s.isRadio) seekAcc = ((if (seekAcc < 0f) s.progress else seekAcc) + d).coerceIn(0f, 1f) },
-            onTuneStart = { seekAcc = s.progress },
-            onTuneEnd = { if (seekAcc >= 0f) PlayerEngine.seekFraction(seekAcc); seekAcc = -1f },
-            keys = listOf(
-                PianoKey("◀◀", "poprz.", false) { PlayerEngine.prev() },
-                PianoKey(if (s.playing) "❚❚" else "▶", "graj", s.playing) { PlayerEngine.togglePlay() },
-                PianoKey("■", "stop", s.stopped) { PlayerEngine.stop() },
-                PianoKey("▶▶", "nast.", false) { PlayerEngine.next() },
-                PianoKey("LOS", "losowo", s.shuffle) { PlayerEngine.toggleShuffle() },
-                PianoKey("✦", "wizual.", false) { a.openViz() },
-            ),
-            jacks = listOf(
-                Jack("ANT.", Reception.antennaPlugged) { Reception.setAntenna(!Reception.antennaPlugged) },
-                Jack("GRAM.", true) { a.openLibrary() },
-                Jack("UKF", false) { a.openRadio() },
-                Jack("GŁOŚN.", true) { },
-            ),
-            nameplate = "ELEKTRA  GRAM-STEREO",
-        )
-        if (t != null && (t.isVideo || s.hasVideo) && a.videoAllowed) {
-            ArtOrVideo(s, Modifier.fillMaxWidth().aspectRatio(16f / 9f), true, a.fullscreenVideo, 8.dp)
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1D1916), Color(0xFF110F0D))))) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+            BeskidFront(
+                dial = DialSpec(0f, 1f, if (s.isRadio || t == null) emptyList() else ticks, if (s.isRadio) "LIVE" else "min"),
+                needle = if (seekAcc >= 0f) seekAcc else if (s.isRadio) 0.5f else s.progress,
+                powerOn = s.playing || s.buffering,
+                signal = { (AudioAnalyzer.level * 1.6f).coerceIn(0f, 1f) },
+                stereo = s.playing,
+                stationName = t?.title ?: "Gramofon",
+                infoLine = if (s.isRadio) s.nowPlaying else listOfNotNull(
+                    t?.artist?.ifBlank { null },
+                    if (t != null) formatTime(s.positionMs) + " / " + formatTime(s.durationMs) else null,
+                ).joinToString(" · "),
+                volume = s.volume / 100f,
+                onVolume = { PlayerEngine.setVolume((it * 100).toInt()) },
+                tone = tone,
+                onTone = { PlayerEngine.setTone(it) },
+                onTune = { d -> if (!s.isRadio) seekAcc = ((if (seekAcc < 0f) s.progress else seekAcc) + d).coerceIn(0f, 1f) },
+                onTuneStart = { seekAcc = s.progress },
+                onTuneEnd = { if (seekAcc >= 0f) PlayerEngine.seekFraction(seekAcc); seekAcc = -1f },
+                onDialTap = { f -> if (!s.isRadio) PlayerEngine.seekFraction(f) },
+                power = PianoKey(if (s.playing) "❚❚" else "▶", if (s.playing) "pauza" else "graj", s.playing) { PlayerEngine.togglePlay() },
+                bands = listOf(
+                    PianoKey("◀◀", "poprz.", false) { PlayerEngine.prev() },
+                    PianoKey("▶▶", "nast.", false) { PlayerEngine.next() },
+                    PianoKey("LOS", "losowo", s.shuffle) { PlayerEngine.toggleShuffle() },
+                    PianoKey("≡", "kolejka", queueOpen) { queueOpen = !queueOpen },
+                ),
+                round = PianoKey("✦", "wizual.", false) { a.openViz() },
+                antenna = Jack("■", s.stopped, "stop") { PlayerEngine.stop() },
+                nameplate = "radiola",
+                badge = "GRAMOFON · CONCEPT",
+                bandLetters = listOf("G", "M", "T", "A"),
+            )
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(320.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFFEDE3C6), Color(0xFFD6C9A6))))
+        if (t != null && (t.isVideo || s.hasVideo) && a.videoAllowed && !queueOpen) {
+            ArtOrVideo(
+                s, Modifier.align(Alignment.BottomStart).padding(16.dp).fillMaxWidth(0.3f).aspectRatio(16f / 9f),
+                true, a.fullscreenVideo, 8.dp,
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            queueOpen,
+            enter = androidx.compose.animation.slideInHorizontally { it },
+            exit = androidx.compose.animation.slideOutHorizontally { it },
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.42f),
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                LocalSkin provides LocalSkin.current.copy(text = Color(0xFF2A1E12), textDim = Color(0xFF6A5A44), accent = Color(0xFFB0301E))
-            ) { QueueList(s, Modifier.fillMaxSize()) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFFD6C9A6), Color(0xFFEDE3C6))))
+                    .padding(8.dp)
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalSkin provides LocalSkin.current.copy(text = Color(0xFF2A1E12), textDim = Color(0xFF6A5A44), accent = Color(0xFFB0301E))
+                ) { QueueList(s, Modifier.fillMaxSize()) }
+            }
         }
     }
 }
-

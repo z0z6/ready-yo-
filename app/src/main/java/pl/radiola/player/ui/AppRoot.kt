@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -113,7 +115,24 @@ fun AppRoot(initialTab: Tab = Tab.PLAYER, requestedTab: Tab? = null, onTabConsum
 
     val view = LocalView.current
     val ctx = LocalContext.current
-    val lightBars = !skin.dark && tab != Tab.RADIO
+    // Moduł radia (zakładka Radio oraz odtwarzacz w skórce Radio PRL) — zawsze w poziomie
+    val landscapeRadio = tab == Tab.RADIO || (tab == Tab.PLAYER && skin.layout == SkinLayout.RADIO)
+    DisposableEffect(landscapeRadio) {
+        val act = ctx as? Activity
+        val ctl = act?.window?.let { WindowCompat.getInsetsController(it, view) }
+        if (landscapeRadio) {
+            act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ctl?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            ctl?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (landscapeRadio) {
+                act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                ctl?.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+    val lightBars = !skin.dark && !landscapeRadio
     SideEffect {
         val w = (ctx as? Activity)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(w, view).apply {
@@ -128,6 +147,24 @@ fun AppRoot(initialTab: Tab = Tab.PLAYER, requestedTab: Tab? = null, onTabConsum
             typography = Typography(bodyLarge = TextStyle(fontFamily = skin.font)),
         ) {
           Box(Modifier.fillMaxSize()) {
+            if (landscapeRadio) {
+                // poziomy układ radia: drewniana szyna nawigacji + front na całą resztę ekranu
+                Row(Modifier.fillMaxSize().background(Color(0xFF110F0D)).displayCutoutPadding()) {
+                    WoodRail(tab) { tab = it }
+                    Box(Modifier.weight(1f).fillMaxSize()) {
+                        if (tab == Tab.RADIO) RadioScreen(onOpenLibrary = { tab = Tab.LIBRARY })
+                        else PlayerScreen(
+                            PlayerActions(
+                                openViz = { showViz = true },
+                                openLibrary = { tab = Tab.LIBRARY },
+                                openRadio = { tab = Tab.RADIO },
+                                fullscreenVideo = { videoFull = true },
+                                videoAllowed = !videoFull && !showViz,
+                            )
+                        )
+                    }
+                }
+            } else
             SkinBackground(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                     Box(
@@ -163,6 +200,37 @@ fun AppRoot(initialTab: Tab = Tab.PLAYER, requestedTab: Tab? = null, onTabConsum
             }
             if (videoFull) FullscreenVideo(onClose = { videoFull = false })
           }
+        }
+    }
+}
+
+/** Pionowa szyna nawigacji w orzechowej okleinie — dla poziomego modułu radia. */
+@Composable
+private fun WoodRail(tab: Tab, onSelect: (Tab) -> Unit) {
+    val specks = remember { val r = kotlin.random.Random(3); List(40) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } }
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(64.dp)
+            .drawBehind { pl.radiola.player.ui.skins.drawWood(Color(0xFF26170C), Color(0xFF4A2E18), specks) }
+            .padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Tab.entries.forEach { t ->
+            val active = t == tab
+            Column(
+                Modifier
+                    .width(54.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) Color(0xFFEDE3C6) else Color.Black.copy(alpha = 0.25f))
+                    .clickable { onSelect(t) }
+                    .padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(t.icon, t.label, tint = if (active) Color(0xFF2A1E12) else Color(0xFFD8C8A8), modifier = Modifier.size(20.dp))
+                SkinText(t.label, size = 8.sp, color = if (active) Color(0xFF2A1E12) else Color(0xFFD8C8A8), weight = FontWeight.SemiBold)
+            }
         }
     }
 }

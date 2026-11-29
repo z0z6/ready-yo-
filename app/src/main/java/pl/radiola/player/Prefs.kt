@@ -33,6 +33,10 @@ object Prefs {
     private val _vizPreset = MutableStateFlow(0)
     val vizPreset: StateFlow<Int> = _vizPreset
 
+    /** Barwa dźwięku 0..1 (0.5 = neutralnie, mniej = cieplej, więcej = jaśniej). */
+    private val _tone = MutableStateFlow(0.5f)
+    val tone: StateFlow<Float> = _tone
+
     private val _vizSensitivity = MutableStateFlow(1f)
     val vizSensitivity: StateFlow<Float> = _vizSensitivity
 
@@ -47,6 +51,7 @@ object Prefs {
         _vizAutoCycle.value = sp.getBoolean("vizauto", true)
         _vizPreset.value = sp.getInt("vizpreset", 0)
         _vizSensitivity.value = sp.getFloat("vizsens", 1f)
+        _tone.value = sp.getFloat("tone", 0.5f)
     }
 
     fun setSkin(id: String) { _skinId.value = id; sp.edit().putString("skin", id).apply() }
@@ -57,5 +62,6 @@ object Prefs {
     fun setVolume(v: Int) { _volume.value = v; sp.edit().putInt("volume", v).apply() }
     fun setVizAutoCycle(v: Boolean) { _vizAutoCycle.value = v; sp.edit().putBoolean("vizauto", v).apply() }
     fun setVizPreset(v: Int) { _vizPreset.value = v; sp.edit().putInt("vizpreset", v).apply() }
+    fun setTone(v: Float) { _tone.value = v; sp.edit().putFloat("tone", v).apply() }
     fun setVizSensitivity(v: Float) { _vizSensitivity.value = v; sp.edit().putFloat("vizsens", v).apply() }
 }
