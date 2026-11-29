@@ -23,8 +23,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # Runner ubuntu-latest ma preinstalowane Android SDK (ANDROID_HOME).
+      # Nie używamy android-actions/setup-android — próbuje instalować usunięty pakiet "tools".
+      - name: Prepare Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0" > /dev/null || echo "sdkmanager install skipped (AGP pobierze brakujące pakiety)"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
