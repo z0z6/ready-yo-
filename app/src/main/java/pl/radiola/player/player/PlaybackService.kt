@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -27,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import pl.radiola.player.AppExit
 import pl.radiola.player.MainActivity
 import pl.radiola.player.Prefs
 import pl.radiola.player.R
@@ -46,6 +48,7 @@ class PlaybackService : Service() {
         @Volatile private var instance: PlaybackService? = null
 
         fun start(ctx: Context) {
+            if (AppExit.quitting) return
             val inst = instance
             if (inst != null) { inst.refreshNow(); return }
             try {
@@ -109,8 +112,9 @@ class PlaybackService : Service() {
             A_NEXT -> PlayerEngine.next()
             A_PREV -> PlayerEngine.prev()
             A_STOP -> PlayerEngine.stop()
-            A_QUIT -> pl.radiola.player.AppExit.quit(this)
+            A_QUIT -> AppExit.quit(this)
         }
+        if (AppExit.quitting) shutdown()
         return START_NOT_STICKY
     }
 
@@ -119,27 +123,36 @@ class PlaybackService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         // przesunięcie z listy ostatnich albo „Zamknij wszystkie” = całkowite zamknięcie (z muzyką)
         super.onTaskRemoved(rootIntent)
-        if (Prefs.quitOnTaskRemoved.value) pl.radiola.player.AppExit.quit(this)
+        if (Prefs.quitOnTaskRemoved.value) AppExit.quit(this)
         else if (!PlayerEngine.state.value.playing) shutdown()
     }
 
     /**
-     * Zapasowy strażnik dla nakładek producentów (np. MIUI/HyperOS, One UI), które po
-     * „Zamknij wszystkie” nie wywołują onTaskRemoved dla usług pierwszoplanowych:
+     * Zapasowy strażnik dla nakładek producentów (ColorOS/realme UI, MIUI/HyperOS, One UI),
+     * które po „Zamknij wszystkie” nie zawsze wywołują onTaskRemoved dla usług pierwszoplanowych:
      * jeśli zadanie aplikacji zniknęło z listy ostatnich, kończymy wszystko.
+     * Działa poza wątkiem głównym, więc zadziała nawet gdy ten jest zablokowany (np. przez VLC).
      */
     private fun watchRecents() {
         val am = getSystemService(ActivityManager::class.java) ?: return
-        scope.launch {
-            delay(3000)
-            while (isActive) {
-                val gone = try { am.appTasks.isEmpty() } catch (_: Throwable) { false }
-                if (gone && Prefs.quitOnTaskRemoved.value) {
-                    pl.radiola.player.AppExit.quit(this@PlaybackService)
+        scope.launch(Dispatchers.Default) {
+            delay(2000)
+            while (isActive && !AppExit.quitting) {
+                if (Prefs.quitOnTaskRemoved.value && tasksGone(am)) {
+                    AppExit.quit(this@PlaybackService)
                     break
                 }
-                delay(1500)
+                delay(1000)
             }
+        }
+    }
+
+    /** Brak zadań albo same „martwe” wpisy (zadanie usunięte, a obiekt jeszcze wisi). */
+    private fun tasksGone(am: ActivityManager): Boolean {
+        val tasks = try { am.appTasks } catch (_: Throwable) { return false }
+        if (tasks.isEmpty()) return true
+        return tasks.all { t ->
+            try { t.taskInfo; false } catch (_: IllegalArgumentException) { true } catch (_: Throwable) { false }
         }
     }
 
@@ -153,11 +166,15 @@ class PlaybackService : Service() {
     }
 
     fun shutdown() {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        if (AppExit.quitting) try { session.isActive = false } catch (_: Throwable) {}
+        try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
+        try { NotificationManagerCompat.from(this).cancel(NID) } catch (_: Throwable) {}
         stopSelf()
     }
 
     fun refreshNow() {
+        // podczas zamykania NIE wystawiamy ponownie powiadomienia — zostałoby „osierocone”
+        if (AppExit.quitting) return
         val s = PlayerEngine.state.value
         updateSession(s)
         try {

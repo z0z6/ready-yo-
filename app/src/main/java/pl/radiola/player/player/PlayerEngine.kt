@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
+import pl.radiola.player.AppExit
 import pl.radiola.player.Prefs
 import pl.radiola.player.radio.RadioBrowser
 import pl.radiola.player.radio.Reception
@@ -120,6 +122,7 @@ object PlayerEngine {
     }
 
     private fun onVlcEvent(ev: MediaPlayer.Event) {
+        if (AppExit.quitting) return
         when (ev.type) {
             MediaPlayer.Event.Playing -> {
                 streamRetries = 0
@@ -181,6 +184,7 @@ object PlayerEngine {
     }
 
     private fun startCurrent() {
+        if (AppExit.quitting) return
         val t = _state.value.current ?: return
         val mp = ensurePlayer()
         val vlc = libVlc ?: return
@@ -250,6 +254,7 @@ object PlayerEngine {
     }
 
     private fun onEnded() {
+        if (AppExit.quitting) return
         val cur = _state.value.current
         if (cur?.isStream == true) {
             // strumień zerwany: spróbuj ponownie kilka razy
@@ -307,6 +312,7 @@ object PlayerEngine {
     }
 
     fun play() {
+        if (AppExit.quitting) return
         val s = _state.value
         val mp = player
         if (s.current == null) return
@@ -438,10 +444,15 @@ object PlayerEngine {
     /** Pełne zwolnienie VLC i zasobów (przy zamykaniu aplikacji). */
     fun shutdown() {
         metaJob?.cancel()
+        scope.cancel()
+        main.removeCallbacksAndMessages(null) // zaplanowane ponowienia strumienia / „następny”
         val mp = player
         player = null
+        try { mp?.setEventListener(null as MediaPlayer.EventListener?) } catch (_: Throwable) {}
+        try { mp?.setVolume(0) } catch (_: Throwable) {}
         try { mp?.stop() } catch (_: Throwable) {}
-        try { mp?.detachViews() } catch (_: Throwable) {}
+        // widoki wideo wolno odpinać tylko z wątku głównego (przy zamykaniu działamy w tle)
+        if (Looper.myLooper() == Looper.getMainLooper()) try { mp?.detachViews() } catch (_: Throwable) {}
         try { mp?.release() } catch (_: Throwable) {}
         try { libVlc?.release() } catch (_: Throwable) {}
         libVlc = null
@@ -457,6 +468,7 @@ object PlayerEngine {
     // ---------------------------------------------------------------- wideo
 
     fun attachVideo(layout: VLCVideoLayout) {
+        if (AppExit.quitting) return
         val mp = ensurePlayer()
         try { mp.detachViews() } catch (_: Throwable) {}
         try {
